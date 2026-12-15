@@ -61,9 +61,14 @@ def all_pairs(items: Iterable[Features]) -> Iterator[dict]:
 
 
 def top_k(query: Features, candidates: Iterable[Features], k: int) -> list[dict]:
+    results = (compare(query, item) for item in candidates if eligible(query, item))
+    return rank_pairs(results, k)
+
+
+def rank_pairs(results: Iterable[dict], k: int) -> list[dict]:
+    """Выбрать ближайшие работы из вычисленных или сохранённых пар одного метода."""
     if k < 0:
         raise ValueError("k должно быть неотрицательным")
-    results = (compare(query, item) for item in candidates if eligible(query, item))
     return sorted(
         (row for row in results if row["score"] is not None),
         key=lambda row: (-row["score"], row["right"]["submission_id"]),

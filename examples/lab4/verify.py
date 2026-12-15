@@ -12,8 +12,33 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import school_lab
+from school_lab.comparison import compare
+from school_lab.features import extractor
+from school_lab.reports import load_assignments
 from school_lab.sqlite_store import SQLiteJobs
-from demo import call, demonstrate
+from school_lab.submission import parse_submission
+from demo import HERE, call, demonstrate
+
+
+def verify_similarity(review):
+    prepare = extractor(load_assignments(HERE / "assignments.json"))
+    features = {}
+    for line in (HERE / "submissions.jsonl").read_text(encoding="utf-8").splitlines():
+        item = parse_submission(json.loads(line))
+        features[item.submission_id] = prepare(item, item.content_hash)
+    scores = {}
+    for method, common, union in (("token", 3, 30), ("ast", 34, 116)):
+        row, = review[method]["top_k"]
+        expected = compare(features["sub-002"][method], features["sub-001"][method])
+        if (row != json.loads(json.dumps(expected)) or review[method]["unscored"]
+                or (row["intersection"], row["union"], row["score"]) != (common, union, common / union)
+                or row["right"]["template"] != [[1, 1]]):
+            raise RuntimeError(f"Расхождение с контрольной парой ЛР 2 для {method}")
+        scores[method] = row["score"]
+    link, = review["token"]["top_k"][0]["evidence"]
+    if link["left"] != [1, 1] or link["right"] != [3, 3]:
+        raise RuntimeError("Проверьте номера строк исходных сдач")
+    return scores
 
 
 def verify():
@@ -30,6 +55,7 @@ def verify():
         root = Path(folder)
         db, backup, restored = (root / f"{name}.db" for name in ("source", "backup", "restored"))
         rid = demonstrate(db)
+        stats["similarity"] = verify_similarity(call(db, "similarity", rid))
         start = perf_counter()
         call(db, "backup", "--output", backup)
         stats["backup_s"] = perf_counter() - start
@@ -40,9 +66,9 @@ def verify():
         with closing(SQLiteJobs(db, readonly=True)) as src, closing(SQLiteJobs(restored, readonly=True)) as dst:
             if list(src.db.iterdump()) != list(dst.db.iterdump()):
                 raise RuntimeError("Содержимое базы после восстановления отличается")
-        for args in [("decisions", rid), ("feedback", rid, "--student-id", "student-002")]:
+        for args in [("similarity", rid), ("decisions", rid), ("feedback", rid, "--student-id", "student-002")]:
             if call(db, *args) != call(restored, *args):
-                raise RuntimeError("Отличаются решения или обратная связь")
+                raise RuntimeError(f"После восстановления отличается результат {args[0]}")
         stats["verification"] = "ok"
     print(json.dumps(stats, ensure_ascii=False))
 

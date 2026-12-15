@@ -19,7 +19,12 @@ def _structure(db: sqlite3.Connection) -> dict:
 def _verify(db: sqlite3.Connection) -> None:
     with closing(sqlite3.connect(":memory:")) as reference:
         reference.executescript(_SCHEMA)
-        if _structure(db) != _structure(reference):
+        actual = _structure(db)
+        expected = _structure(reference)
+        # У первой версии ЛР 4 отсутствовала только таблица сравнений.
+        if "review_similarity" not in actual:
+            del expected["review_similarity"]
+        if actual != expected:
             raise JobError("invalid_backup", "Ожидается база релиза 1.0")
     if (db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
             or db.execute("PRAGMA foreign_key_check").fetchone()):

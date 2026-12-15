@@ -1,6 +1,6 @@
 # Приём лабораторных работ
 
-`school-lab` принимает сдачи в JSONL, запускает проверки и хранит отчёты и решения преподавателя в SQLite. Проект объединяет ЛР 1–4 по Python Core, основной уровень. Все примеры синтетические.
+`school-lab` принимает сдачи в JSONL, сравнивает работы по токенам и AST, хранит отчёты и решения преподавателя в SQLite. Проект объединяет ЛР 1–4 по Python Core, основной уровень. Все примеры синтетические.
 
 [Установка](#установка-и-проверка) · [Проверка wheel](#проверка-wheel-вне-репозитория) · [Ответы к защите](DEFENSE.md) · [Использование ИИ](AI_USAGE.md)
 
@@ -17,14 +17,16 @@
 
 ### Получить проект
 
-После публикации тега `lab-4` выполните в каталоге, где хотите создать копию проекта.
+Если вы уже открыли итоговую версию ЛР 4 с командой `similarity`, переходите к [сборке](#собрать-пакет-и-запустить-тесты).
+
+После публикации тега `lab-4` на GitHub получите проект через Git.
 
 ```sh
 git clone --branch lab-4 https://github.com/JWL37/lab-submission-review.git
 cd lab-submission-review
 ```
 
-Если тег есть только в локальном репозитории, вместо команд выше выполните из его корня следующие две команды. Для уже открытой рабочей копии ЛР 4 клонирование можно пропустить.
+Если тег пока доступен только локально, выполните из корня репозитория следующие команды.
 
 ```sh
 git clone --branch lab-4 . ../lab-submission-review-check
@@ -45,7 +47,7 @@ python3.13 -m venv .venv
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-В справке должны появиться команды от `import` до `analyze`. Для версии `lab-4` полный прогон содержит 109 тестов и заканчивается строкой `OK`.
+В справке должна появиться команда `similarity`. В доработанной версии полный прогон содержит 124 теста и заканчивается строкой `OK`.
 
 ### Проверка wheel вне репозитория
 
@@ -68,7 +70,7 @@ python3.13 -m venv .venv
 )
 ```
 
-В журнале проверьте импорт из `lib/python3.13/site-packages/school_lab/` и два успешных теста плагинов. Затем [сценарий](examples/lab4/verify.py) принимает две работы, анализирует `sub-002`, сохраняет два решения, сверяет отзыв и восстанавливает базу из копии. В последней строке ожидаются `"version": "1.0.0"` и `"verification": "ok"`. SHA-256 относится к конкретной сборке и может меняться при пересборке.
+В журнале проверьте импорт из `lib/python3.13/site-packages/school_lab/` и два успешных теста плагинов. Затем [сценарий](examples/lab4/verify.py) принимает две работы, анализирует `sub-002`, сравнивает её с `sub-001`, сохраняет два решения, сверяет отзыв и восстанавливает базу из копии. Ожидаемые строки — `token · 3/30 = 10.00%` и `ast · 34/116 = 29.31%`. После восстановления сравнения читаются без файла заданий. В последней строке ожидаются `"version": "1.0.0"` и `"verification": "ok"`. SHA-256 относится к конкретной сборке и может меняться при пересборке.
 
 Для независимой проверки другому студенту или преподавателю нужно сохранить свою роль, ОС, версию Python, выполненные команды и `verification.log`. Перед передачей журнала удалите личные данные и лишние пути.
 
@@ -301,23 +303,47 @@ review=$(mktemp -d build/lab4/review.XXXXXX)
 .venv/bin/school-lab restore --input "$review/copy.db" --db "$review/restored.db"
 .venv/bin/school-lab diagnostics --db "$review/restored.db"
 .venv/bin/python examples/lab4/test_plugins.py -v
-.venv/bin/python -m unittest -v tests.test_decisions tests.test_backup tests.test_lab4_cli.Lab4CLI.test_review
+.venv/bin/python -m unittest -v tests.test_review_similarity tests.test_decisions tests.test_backup tests.test_lab4_cli
 ```
 
-В [демонстрации](examples/lab4/demo.py) я передаю `sub-002` с заполненной AI-декларацией. Отдельными вызовами CLI запускаю `length`, читаю отчёт с основаниями по строкам и записываю запрос пояснений. Получив объяснение цикла, преподаватель добавляет `no_issue`. В истории остаются оба решения. Привязка идёт по `report_id` отчёта, а в команду `report` я передаю `job_id` успешной попытки.
+[Демонстрация](examples/lab4/demo.py) сравнивает две принятые работы до первого решения. В выводе `report` видны одна непустая строка текста и пять строк кода. У проверки длины `score=null`. Оценки сходства находятся в ответе `similarity`.
 
-Для ручного повтора разбора в том же терминале беру ID последнего демонстрационного отчёта из вывода `report` или получаю его через прежний ключ. Следующие команды добавят третье решение только в исходную демонстрационную базу.
+| Поле | Результат для `sub-002` и `sub-001` |
+| --- | --- |
+| `token.top_k[0]` | 3 общие тройки из 30 уникальных в объединении, 10,00%. Совпадает начало `def solve(` в строках 1 и 3 соответственно |
+| `ast.top_k[0]` | 34 общие тройки из 116, 29,31%. Сравнивается структура после нормализации имён |
+| `right.template` внутри пары | `[[1, 1]]` — импорт в первой строке `sub-001` исключён |
+| `decisions` | Сначала пустой список, затем `needs_clarification` и `no_issue` |
+| `feedback` | Индивидуальный отчёт, `no_issue` и «Вопросов больше нет.» |
+
+### Ручной разбор по шагам
+
+Для самостоятельного запуска создайте новую базу. Команда `report` принимает `job_id`, а `similarity` и команды преподавателя получают `report_id`.
 
 ```sh
+mkdir -p build/lab4
+review=$(mktemp -d build/lab4/manual.XXXXXX)
 cli=.venv/bin/school-lab
 db="$review/history.db"
+"$cli" submit examples/submissions.jsonl --db "$db"
 job=$("$cli" analyze sub-002 --db "$db" --key review-example --analyzer length --assignments examples/assignments.json | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["job_id"])')
 rid=$("$cli" report "$job" --db "$db" | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["report_id"])')
-"$cli" decide "$rid" --db "$db" --teacher-id t2 --outcome no_issue --rationale "Разбор проверен" --public-comment "Работа принята"
+"$cli" similarity "$rid" --db "$db" --assignments examples/assignments.json | .venv/bin/python -m json.tool --no-ensure-ascii
+"$cli" similarity "$rid" --db "$db" -k 1
+"$cli" decisions "$rid" --db "$db"
+"$cli" decide "$rid" --db "$db" --teacher-id t1 --outcome needs_clarification --rationale "Уточнить логику цикла" --public-comment "Объясните цикл."
+"$cli" decide "$rid" --db "$db" --teacher-id t1 --outcome no_issue --rationale "Студент объяснил накопление суммы" --public-comment "Вопросов больше нет."
 "$cli" decisions "$rid" --db "$db"
 "$cli" feedback "$rid" --db "$db" --student-id student-002
 "$cli" feedback "$rid" --db "$db" --student-id student-001 || test $? = 1
+"$cli" backup --db "$db" --output "$review/copy.db"
+"$cli" restore --input "$review/copy.db" --db "$review/restored.db"
+"$cli" similarity "$rid" --db "$review/restored.db" -k 1
 ```
+
+Первый вызов с `--assignments` сохраняет сравнения со всеми версиями других студентов по этому заданию. Без файла команда читает прежние результаты. До первого расчёта чтение вернёт `similarity_not_found`. Для учёта новых сдач запустите `analyze` с новым ключом и передайте новый `report_id` в `similarity` с файлом заданий.
+
+Положительное `-k` ограничивает число результатов каждого метода, по умолчанию до трёх. Пары с неопределённым коэффициентом находятся в `unscored` с причиной. При отсутствии кандидатов оба списка пусты, в ответе есть `explanation`.
 
 Допустимы `no_issue`, `needs_clarification` и `policy_violation`. Для последнего требуется непустой `--rationale`. Отсутствие публичного текста оставляет пустой комментарий даже при наличии закрытого обоснования. При отсутствии решений оба поля отзыва равны null. В учебной модели владелец базы управляет доступом к файлам и терминалу. Аргументы команд видны локальной системе, поэтому в примерах нет личных данных.
 

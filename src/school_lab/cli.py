@@ -15,6 +15,7 @@ from .diagnostics import Journal, diagnostics, outcome
 from .intake import MemoryRepository, Repository, SubmissionService
 from .jobs import JobError, JobStore, MemoryJobs, existing
 from .reports import AnalysisContext, Assignment, load_assignments
+from .review_similarity import similarity
 from .runner import JobRunner, Plugin
 from .sources import JSONLSource, MemorySource, Record, SubmissionSource, import_source
 from .sqlite_store import SQLiteJobs
@@ -138,6 +139,12 @@ def _run(args: argparse.Namespace) -> int:
     if args.command == "submit":
         with closing(SQLiteJobs(args.db, initialize=True)) as store:
             return _import(args.path, store)
+    if args.command == "similarity":
+        config = load_assignments(args.assignments) if args.assignments else None
+        with closing(SQLiteJobs(args.db, readonly=config is None)) as store:
+            result = similarity(store, args.report_id, config, args.k)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     if args.command == "decide":
         decision = TeacherDecision(args.report_id, args.teacher_id, args.outcome,
                                    args.rationale, args.public_comment)
@@ -172,13 +179,18 @@ def main(argv: list[str] | None = None, *, plugins: dict[str, Plugin] | None = N
         read = commands.add_parser(name, help=help_text)
         read.add_argument("job_id")
         read.add_argument("--db", type=Path, required=True)
-    for name, help_text in (("decide", "Добавить решение преподавателя"),
+    for name, help_text in (("similarity", "Сравнить сдачу с другими работами для преподавателя"),
+                            ("decide", "Добавить решение преподавателя"),
                             ("decisions", "Прочитать историю решений"),
                             ("feedback", "Показать отзыв владельцу сдачи")):
         review = commands.add_parser(name, help=help_text)
         review.add_argument("report_id")
         review.add_argument("--db", type=Path, required=True)
-        if name == "decide":
+        if name == "similarity":
+            review.add_argument("--assignments", type=Path,
+                                help="Задания для расчёта. Без файла только чтение сохранённых пар")
+            review.add_argument("-k", type=int, default=3, help="Число ближайших работ на метод (по умолчанию 3)")
+        elif name == "decide":
             review.add_argument("--teacher-id", required=True)
             review.add_argument("--outcome", required=True)
             review.add_argument("--rationale", default="")
@@ -211,6 +223,8 @@ def main(argv: list[str] | None = None, *, plugins: dict[str, Plugin] | None = N
     analyze.add_argument("--log-file", type=Path, help="Журнал событий в формате JSONL")
     args = parser.parse_args(argv)
     args.plugins = plugins
+    if args.command == "similarity" and args.k < 1:
+        parser.error("Нужно положительное целое k")
     if args.command == "analyze":
         if args.max_attempts is not None and not 1 <= args.max_attempts <= 2**63 - 1:
             parser.error("Нужен положительный целый лимит попыток в диапазоне SQLite")

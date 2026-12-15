@@ -35,7 +35,7 @@ class BackupTests(unittest.TestCase):
                 expected = store.chain(job.job_id)
             call(self.source, "backup", "--output", self.copy)
             call(self.new, "restore", "--input", self.copy)
-            for cmd in [("decisions", rid), ("feedback", rid, "--student-id", "student-002"),
+            for cmd in [("similarity", rid), ("decisions", rid), ("feedback", rid, "--student-id", "student-002"),
                         ("diagnostics",)]:
                 self.assertEqual(call(self.source, *cmd), call(self.new, *cmd))
             with closing(SQLiteJobs(self.new, readonly=True)) as restored:
@@ -44,6 +44,33 @@ class BackupTests(unittest.TestCase):
             new = call(self.new, "analyze", "sub-002", "--assignments", EXAMPLES / "assignments.json",
                        "--key", "fresh", "--analyzer", "template")
             self.assertEqual(new["status"], "succeeded")
+
+    def test_previous_schema(self):
+        from contextlib import redirect_stdout
+        import io
+        with redirect_stdout(io.StringIO()):
+            rid = demonstrate(self.source)
+            expected = call(self.source, "similarity", rid)
+            with closing(sqlite3.connect(self.source)) as db:
+                db.execute("DROP TABLE review_similarity")
+            copy_database(self.source, self.copy)
+            copy_database(self.copy, self.new)
+            for cmd in [("decisions", rid), ("feedback", rid, "--student-id", "student-002")]:
+                self.assertEqual(call(self.source, *cmd), call(self.new, *cmd))
+            self.assertEqual(call(self.new, "similarity", rid, "--assignments",
+                                  EXAMPLES / "assignments.json"), expected)
+            with closing(SQLiteJobs(self.source, readonly=True)) as old:
+                self.assertFalse(old.has_similarity)
+
+    def test_unexpected_schema_changes(self):
+        with closing(SQLiteJobs(self.source, initialize=True)) as store:
+            store.db.execute("ALTER TABLE review_similarity ADD COLUMN unexpected TEXT")
+            with self.assertRaises(JobError):
+                copy_database(self.source, self.copy)
+            store.db.executescript("DROP TABLE review_similarity; DROP TABLE teacher_decisions;")
+            with self.assertRaises(JobError):
+                copy_database(self.source, self.copy)
+        self.assertFalse(self.copy.exists())
 
     def test_no_overwrite(self):
         with closing(SQLiteJobs(self.source, initialize=True)):

@@ -1,0 +1,15 @@
+{
+  "version": "1.0.0",
+  "wheel_sha256": "3e3409af6c826ac186141ff6abee118767355d050854a537ab2a053b2387f406",
+  "python": "3.13.18",
+  "system": "Darwin",
+  "machine": "arm64",
+  "similarity": {
+    "token": 0.1,
+    "ast": 0.29310344827586204
+  },
+  "backup_s": 0.10661654104478657,
+  "restore_s": 0.10652008291799575,
+  "bytes": 94208,
+  "verification": "ok"
+}

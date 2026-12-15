@@ -27,20 +27,9 @@ class TeacherDecision:
             raise JobError("missing_rationale", "Обоснуйте решение о нарушении")
 
 
-def _published(store: SQLiteJobs, report_id: str):
-    row = store.db.execute("""
-        SELECT j.job_id, j.submission_id FROM analysis_reports r
-        JOIN analysis_jobs j USING (job_id)
-        WHERE r.report_id=? AND j.status='succeeded'
-    """, (report_id,)).fetchone()
-    if row is None:
-        raise JobError("report_not_found", "Опубликованный отчёт не найден")
-    return row
-
-
 def decide(store: SQLiteJobs, decision: TeacherDecision) -> None:
     with store.db:
-        _published(store, decision.report_id)
+        store.published_job(decision.report_id)
         store.db.execute("""
             INSERT INTO teacher_decisions
                 (decision_id, report_id, teacher_id, outcome, rationale, public_comment, created_at)
@@ -49,7 +38,7 @@ def decide(store: SQLiteJobs, decision: TeacherDecision) -> None:
 
 
 def history(store: SQLiteJobs, report_id: str) -> list[TeacherDecision]:
-    _published(store, report_id)
+    store.published_job(report_id)
     if not store.has_decisions:
         return []
     return [TeacherDecision(**row) for row in store.db.execute("""
@@ -59,8 +48,8 @@ def history(store: SQLiteJobs, report_id: str) -> list[TeacherDecision]:
 
 
 def feedback(store: SQLiteJobs, report_id: str, student_id: str) -> dict:
-    job_id, submission_id = _published(store, report_id)
-    item = store.get(submission_id)
+    job = store.published_job(report_id)
+    item = store.get(job.submission_id)
     if item is None or item.student_id != student_id:
         raise JobError("not_owner", "Сдача не принадлежит указанному студенту")
     # Закрытые поля вообще не выбираются из истории решений.
@@ -68,5 +57,5 @@ def feedback(store: SQLiteJobs, report_id: str, student_id: str) -> dict:
         SELECT outcome, public_comment FROM teacher_decisions
         WHERE report_id=? ORDER BY seq DESC LIMIT 1
     """, (report_id,)).fetchone() if store.has_decisions else None
-    return {"report": asdict(store.report(job_id)), "outcome": row[0] if row else None,
+    return {"report": asdict(store.report(job.job_id)), "outcome": row[0] if row else None,
             "public_comment": row[1] if row else None}

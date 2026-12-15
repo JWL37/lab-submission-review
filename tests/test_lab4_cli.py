@@ -171,3 +171,59 @@ class Lab4CLI(unittest.TestCase):
         denial = self.run_cli("feedback", rid, "--student-id", SECOND["student_id"], code=1)
         self.assertEqual(set(denial), {"code", "message"})
         self.assertEqual(denial["code"], "not_owner")
+
+    def test_similarity_empty_and_missing(self):
+        item = FIRST | {"submission_id": "alone", "assignment_id": "extra"}
+        self.input.write_text(json.dumps(item))
+        self.run_cli("submit", self.input)
+        config = self.cwd / "extra.json"
+        config.write_text(json.dumps([{"assignment_id": "extra", "allowed_template": "", "requirements": []}]))
+        job = self.run_cli("analyze", "alone", "--analyzer", "length", "--key", "empty",
+                           "--assignments", config)
+        rid = self.run_cli("report", job["job_id"])["report_id"]
+        args = ["similarity", rid]
+        before = self.db.read_bytes()
+        for bad in ("0", "-1", "1.5"):
+            self.run_cli(*args, "--assignments", config, "-k", bad, code=2)
+        self.assertEqual(self.run_cli(*args, code=1)["code"], "similarity_not_found")
+        self.assertEqual(self.db.read_bytes(), before)
+        result = self.run_cli(*args, "--assignments", config)
+        self.assertEqual(result["token"]["top_k"], [])
+        self.assertTrue(result["explanation"])
+        config.unlink()
+        self.input.unlink()
+        self.assertEqual(self.run_cli(*args), result)
+
+    def test_similarity_private(self):
+        peer = FIRST | {"submission_id": "private-copy", "code": SECOND["code"], "text": "PRIVATE"}
+        self.input.write_text(json.dumps(peer))
+        self.run_cli("submit", self.input)
+        job = self.run_cli("analyze", "sub-002", "--assignments", self.config, "--key", "demo",
+                           "--analyzer", "length", "--log-file", self.log)
+        report = self.run_cli("report", job["job_id"])
+        rid = report["report_id"]
+        before = self.run_cli("diagnostics")
+        log = self.log.read_bytes()
+        result = self.run_cli("similarity", rid, "--assignments", self.config, "-k", 1)
+        self.assertEqual(result["report"], report)
+        self.assertEqual(result["ai_declaration"]["tool"], "TOOL_SECRET")
+        for method in ("token", "ast"):
+            row, = result[method]["top_k"]
+            self.assertEqual(row["score"], 1)
+            self.assertEqual(row["right"]["submission_id"], "private-copy")
+        self.assertEqual(self.run_cli("similarity", rid, "-k", 1), result)
+        self.assertEqual(self.run_cli("decisions", rid), [])
+        owner = ["feedback", rid, "--student-id", SECOND["student_id"]]
+        self.assertEqual(self.run_cli(*owner), {"report": report, "outcome": None, "public_comment": None})
+        args = ["decide", rid, "--teacher-id", "t", "--outcome"]
+        first = self.run_cli(*args, "needs_clarification", "--rationale", "private-copy")
+        last = self.run_cli(*args, "no_issue", "--public-comment", "Принято")
+        self.assertEqual(self.run_cli("decisions", rid), [first, last])
+        self.assertEqual(self.run_cli(*owner), {"report": report, "outcome": "no_issue",
+                                                "public_comment": "Принято"})
+        denial = self.run_cli("feedback", rid, "--student-id", FIRST["student_id"], code=1)
+        self.assertEqual(denial["code"], "not_owner")
+        self.assertEqual(self.run_cli("report", job["job_id"]), report)
+        self.assertEqual(self.run_cli("diagnostics"), before)
+        self.assertEqual(self.log.read_bytes(), log)
+        self.assertNotIn("private-copy", str(before) + str(log))

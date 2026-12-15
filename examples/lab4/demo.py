@@ -26,14 +26,26 @@ def demonstrate(db):
                "--analyzer", "length", "--key", "review-example")
     report = call(db, "report", job["job_id"])
     rid = report["report_id"]
+    review = call(db, "similarity", rid, "--assignments", HERE / "assignments.json")
+    if review["report"] != report or not review["ai_declaration"]["used"]:
+        raise RuntimeError("Проверьте связь сравнения с отчётом и декларацией")
+    for method in ("token", "ast"):
+        row, = review[method]["top_k"]
+        if row["right"]["submission_id"] != "sub-001":
+            raise RuntimeError("Ожидалось сравнение с sub-001")
+        print(f"{method} · {row['intersection']}/{row['union']} = {row['score']:.2%}", flush=True)
+    if call(db, "decisions", rid):
+        raise RuntimeError("До ручного разбора решений быть не должно")
     call(db, "decide", rid, "--teacher-id", "t1", "--outcome", "needs_clarification",
-         "--rationale", "Запросил разбор строк цикла", "--public-comment", "Объясните цикл.")
+         "--rationale", "Совпадает начало объявления solve. Хочу уточнить логику цикла.",
+         "--public-comment", "Объясните цикл.")
     call(db, "decide", rid, "--teacher-id", "t1", "--outcome", "no_issue",
          "--rationale", "Студент объяснил накопление суммы", "--public-comment", "Вопросов больше нет.")
     decisions = call(db, "decisions", rid)
     result = call(db, "feedback", rid, "--student-id", "student-002")
     expected = {"report": report, "outcome": "no_issue", "public_comment": "Вопросов больше нет."}
-    if not report["findings"][0]["evidence"] or len(decisions) != 2 or result != expected:
+    if (not report["findings"][0]["evidence"] or result != expected
+            or [d["outcome"] for d in decisions] != ["needs_clarification", "no_issue"]):
         raise RuntimeError("Проверьте основания и выдачу решения")
     return rid
 

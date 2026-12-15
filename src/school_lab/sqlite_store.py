@@ -71,6 +71,10 @@ CREATE TABLE IF NOT EXISTS teacher_decisions (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS decisions_by_report ON teacher_decisions(report_id, seq);
+CREATE TABLE IF NOT EXISTS review_similarity (
+    report_id TEXT PRIMARY KEY NOT NULL REFERENCES analysis_reports(report_id),
+    payload_json TEXT NOT NULL
+);
 """
 
 
@@ -100,6 +104,7 @@ class SQLiteJobs:
             tables = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.has_chains = "analysis_chains" in tables
             self.has_decisions = "teacher_decisions" in tables
+            self.has_similarity = "review_similarity" in tables
             self.interrupted: list[str] = []
         except BaseException:
             self.close()
@@ -112,6 +117,25 @@ class SQLiteJobs:
         row = self.db.execute("SELECT payload_json FROM submissions WHERE submission_id = ?",
                               (submission_id,)).fetchone()
         return parse_submission(json.loads(row[0])) if row else None
+
+    def submissions(self) -> Iterator[Submission]:
+        """Один курсор сохраняет согласованный снимок на время перебора."""
+        for sid, digest, payload in self.db.execute(
+            "SELECT submission_id, submission_hash, payload_json FROM submissions ORDER BY submission_id"
+        ):
+            item = parse_submission(json.loads(payload))
+            if item.submission_id != sid or item.content_hash != digest:
+                raise JobError("conflict", "Содержимое версии не соответствует записи")
+            yield item
+
+    def published_job(self, report_id: str) -> AnalysisJob:
+        row = self.db.execute("""
+            SELECT j.* FROM analysis_reports r JOIN analysis_jobs j USING (job_id)
+            WHERE r.report_id=? AND j.status='succeeded'
+        """, (report_id,)).fetchone()
+        if row is None:
+            raise JobError("report_not_found", "Опубликованный отчёт не найден")
+        return AnalysisJob(**row)
 
     def add(self, submission: Submission) -> None:
         try:
