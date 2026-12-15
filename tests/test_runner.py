@@ -132,6 +132,16 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_timeout_keeps_slot(self):
         exited = self.exited
+        stopping, release = threading.Event(), threading.Event()
+
+        class SlowExit(ControlledAnalyzer):
+            def analyze(self, submission, context):
+                self.entered.set()
+                if not self.stop.wait(3):
+                    raise TimeoutError("Не получен сигнал тайм-аута")
+                stopping.set()
+                release.wait(3)
+                return super().analyze(submission, context)
 
         class Next(LengthAnalyzer):
             analyzer_id = "next"
@@ -142,10 +152,18 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
                 return super().analyze(submission, context)
 
         adapters = {"next": lambda stop: Next(),
-                    "controlled": lambda stop: ControlledAnalyzer(stop, self.entered, exited)}
+                    "controlled": lambda stop: SlowExit(stop, self.entered, exited)}
         async with JobRunner(self.store, adapters=adapters, timeout=0.15, concurrency_limit=1) as runner:
             first = self.submit(runner)
             other = self.submit(runner, "next")
+            try:
+                self.assertTrue(await asyncio.to_thread(stopping.wait, 3))
+                self.assertEqual(self.store.job(first).status, "timed_out")
+                self.assertEqual(self.store.job(other).status, "queued")
+                self.assertFalse(exited.is_set())
+                self.assertFalse(runner.cancel(first))
+            finally:
+                release.set()
         self.assertTrue(self.entered.is_set())
         self.assertEqual(self.store.job(first).status, "timed_out")
         with self.assertRaises(JobError):
@@ -168,6 +186,21 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.exited.is_set())
         self.assertEqual([self.store.job(i).status for i in ids], ["cancelled", "cancelled"])
         self.assertFalse(any(t.name.startswith("school-lab") for t in threading.enumerate()))
+
+    async def test_shutdown_preserves_success(self):
+        async with self.runner(concurrency_limit=1) as runner:
+            success = self.submit(runner, "length")
+            active = self.submit(runner)
+            waiting = self.submit(runner, "length")
+            await self.started()
+            await runner.close()
+            with self.assertRaises(JobError):
+                self.submit(runner)
+        self.assertTrue(self.exited.is_set())
+        self.assertEqual(self.store.job(success).status, "succeeded")
+        self.assertEqual(self.store.job(active).status, "cancelled")
+        self.assertIsNone(self.store.job(waiting).started_at)
+        self.assertEqual(self.store.job(waiting).status, "cancelled")
 
     async def test_demo(self):
         self.assertEqual(await demonstrate(), {

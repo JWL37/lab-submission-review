@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 import math
 from threading import Event
 from typing import Self
+from uuid import uuid4
 
 from .analysis import AnalysisService, Analyzer, default_registry
 from .intake import MemoryRepository
-from .jobs import AnalysisJob, JobError, MemoryJobs
+from .jobs import AnalysisJob, JobError, JobStore, existing
 from .reports import AnalysisContext, AnalysisError, AnalysisReport
 from .submission import Submission
 
@@ -36,7 +37,7 @@ def _analyze(work: _Work, factory: Callable[[Event], Analyzer]) -> AnalysisRepor
 
 class JobRunner:
     def __init__(
-        self, store: MemoryJobs, *, concurrency_limit: int = 3, queue_limit: int = 20,
+        self, store: JobStore, *, concurrency_limit: int = 3, queue_limit: int = 20,
         timeout: float = 10, adapters: Mapping[str, Callable[[Event], Analyzer]] | None = None,
     ) -> None:
         if any(type(n) is not int or n <= 0 for n in (concurrency_limit, queue_limit)):
@@ -66,7 +67,8 @@ class JobRunner:
         finally:
             await self.close()
 
-    def submit(self, submission_id: str, analyzer_id: str, context: AnalysisContext) -> AnalysisJob:
+    def submit(self, submission_id: str, analyzer_id: str, context: AnalysisContext,
+               key: str | None = None) -> AnalysisJob:
         if self._closed:
             raise JobError("closed", "Исполнитель остановлен")
         item = self.store.get(submission_id)
@@ -74,11 +76,18 @@ class JobRunner:
             raise JobError("submission_not_found", "Сдача не найдена")
         if item.assignment_id != context.assignment.assignment_id:
             raise JobError("wrong_assignment", "Задание не соответствует сдаче")
+        if key is None:
+            if self.store.requires_key:
+                raise JobError("invalid_key", "Нужен ключ запуска")
+            key = str(uuid4())
+        config = context.config_hash
+        if previous := existing(self.store, key, item, analyzer_id, config):
+            return previous
         if analyzer_id not in self.factories:
             raise JobError("unknown_analyzer", "Неизвестный анализатор")
-        if len(self._queue) >= self.queue_limit:
+        if len(self._active) >= self.limit and len(self._queue) >= self.queue_limit:
             raise JobError("queue_full", "Очередь заполнена")
-        job = self.store.create(item, analyzer_id, context.config_hash)
+        job = self.store.create(item, analyzer_id, config, key)
         self._queue[job.job_id] = _Work(job, item, context)
         self._dispatch()
         return job
@@ -101,6 +110,7 @@ class JobRunner:
             self._dispatch()
 
     def cancel(self, job_id: str) -> bool:
+        """Принять запрос отмены один раз. Просроченная попытка остаётся тайм-аутом."""
         work = self._queue.pop(job_id, None) or self._active.get(job_id)
         if work is None or work.stop.is_set():
             return False
@@ -121,21 +131,25 @@ class JobRunner:
             work.deadline = loop.time() + self.timeout
             future = loop.run_in_executor(self._pool, _analyze, work, self.factories[job.analyzer_id])
             # Срок завершает попытку, но слот занят до выхода из синхронного вызова.
-            done, _ = await asyncio.wait((future,), timeout=self.timeout)
-            if not done or loop.time() >= work.deadline:
+            done, _ = await asyncio.wait((future,), timeout=work.deadline - loop.time())
+            if not work.stop.is_set() and (not done or loop.time() >= work.deadline):
                 work.stop.set()
-                if self.store.job(job.job_id).status == "running":
-                    self.store.update(job.job_id, "timed_out", "timeout")
+                self.store.update(job.job_id, "timed_out", "timeout")
             try:
                 report = await asyncio.shield(future)
             except AnalysisError:
-                report = None
+                if not work.stop.is_set():
+                    self.store.update(job.job_id, "failed", "analysis_error")
+                return
             if work.stop.is_set():
                 return
-            if report is None:
-                self.store.update(job.job_id, "failed", "analysis_error")
-            else:
+            try:
                 self.store.update(job.job_id, "succeeded", report=report)
+            except JobError as exc:
+                if exc.code != "storage_error":
+                    raise
+                # Первая транзакция уже отменена. Ошибку пишем отдельно.
+                self.store.update(job.job_id, "failed", exc.code)
         except asyncio.CancelledError:
             self.cancel(job.job_id)
             raise
