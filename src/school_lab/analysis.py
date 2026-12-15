@@ -36,20 +36,26 @@ class LengthAnalyzer:
         return make_report(submission, context, self.analyzer_id, self.analyzer_version, finding)
 
 
+def template_ranges(code: str, template: str) -> tuple[tuple[int, int], ...]:
+    if not template.strip():
+        return ()
+    lines, block = code.splitlines(), template.splitlines()
+    width = len(block)
+    return tuple(
+        (i + 1, i + width) for i in range(len(lines) - width + 1)
+        if lines[i:i + width] == block
+    )
+
+
 class TemplateAnalyzer:
     analyzer_id = "template"
     analyzer_version = "1.0"
 
     def analyze(self, submission: Submission, context: AnalysisContext) -> AnalysisReport:
-        lines = submission.code.splitlines()
-        template = context.assignment.allowed_template
-        block = template.splitlines()
-        width = len(block)
-        matches = []
-        if template.strip():
-            for i in range(len(lines) - width + 1):
-                if lines[i:i + width] == block:
-                    matches.append(Evidence(submission.submission_id, "code", i + 1, i + width))
+        matches = [
+            Evidence(submission.submission_id, "code", start, end)
+            for start, end in template_ranges(submission.code, context.assignment.allowed_template)
+        ]
 
         if matches:
             message = f"Число точных совпадений с шаблоном: {len(matches)}. Эти совпадения разрешены."

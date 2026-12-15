@@ -1,0 +1,12 @@
+[
+  {
+    "assignment_id": "sum",
+    "allowed_template": "from typing import Iterable\n",
+    "requirements": ["Реализовать solve для суммы списка целых чисел."]
+  },
+  {
+    "assignment_id": "positive",
+    "allowed_template": "from typing import Sequence\n",
+    "requirements": ["В solve подсчитать количество положительных чисел в списке."]
+  }
+]

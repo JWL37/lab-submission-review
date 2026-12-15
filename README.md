@@ -146,3 +146,19 @@ registry[DeclarationAnalyzer.analyzer_id] = DeclarationAnalyzer
 ```
 
 При `used=true` анализатор проверяет, что студент указал инструмент и цель использования ИИ. Парсер требует эти данные уже при приёме, а анализатор объясняет результат в отчёте. Достоверность заявления он установить не может. На двух принятых работах подключение видно по числу отчётов — четыре до регистрации и шесть после неё.
+
+## ЛР 2. Этап А
+
+Все команды выполняю из корня проекта в том же окружении Python 3.13 с установленным setuptools. После изменения исходников переустанавливаю локальный пакет без сети.
+
+```sh
+.venv/bin/python -m pip install --no-build-isolation --no-deps --no-index .
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/school-lab import examples/lab2/submissions.jsonl
+.venv/bin/python examples/demo.py
+.venv/bin/python -m school_lab.experiment --output build/lab2 --query e0 -k 3
+head -1 build/lab2/comparisons.jsonl
+wc -l build/lab2/comparisons.jsonl
+```
+
+В [корпусе](examples/lab2/) 36 синтетических сдач для двух заданий. Импорт принимает все 36 без ошибок и повторов. Демонстрация ЛР 1 по-прежнему выводит шесть отчётов. Для запроса `e0` первые три кандидата у обоих методов — `e1`, `e2`, `e3`. У переименованной версии `e3` оценка token равна 1/3, AST даёт 1. В файле `comparisons.jsonl` 96 строк, по две на каждую из 48 размеченных пар. Поиск соседей на состав этих пар не влияет. В `settings.json` сохраняются задания и хеши входов.
