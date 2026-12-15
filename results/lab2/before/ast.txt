@@ -1,0 +1,44 @@
+         1825135 function calls (1506131 primitive calls) in 0.253 seconds
+
+   Ordered by: cumulative time
+   List reduced from 88 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.254    0.254 benchmark.py:120(operation)
+        1    0.000    0.000    0.254    0.254 benchmark.py:51(collect)
+     1001    0.001    0.000    0.254    0.000 features.py:15(_extract)
+     1000    0.002    0.000    0.215    0.000 features.py:76(prepare)
+     1000    0.013    0.000    0.211    0.000 structure.py:83(ast_grams)
+    49000    0.012    0.000    0.070    0.000 ast.py:384(walk)
+     1000    0.016    0.000    0.067    0.000 structure.py:12(_exclude)
+     1000    0.017    0.000    0.060    0.000 structure.py:43(_normalize)
+414000/108000    0.046    0.000    0.059    0.000 structure.py:71(_elements)
+    46000    0.008    0.000    0.055    0.000 {method 'extend' of 'collections.deque' objects}
+    89000    0.024    0.000    0.047    0.000 ast.py:284(iter_child_nodes)
+   282000    0.023    0.000    0.032    0.000 ast.py:272(iter_fields)
+   447000    0.021    0.000    0.021    0.000 {built-in method builtins.isinstance}
+     1000    0.003    0.000    0.017    0.000 submission.py:82(parse_submission)
+     1000    0.000    0.000    0.014    0.000 submission.py:37(content_hash)
+
+
+         1825135 function calls (1506131 primitive calls) in 0.253 seconds
+
+   Ordered by: internal time
+   List reduced from 88 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+414000/108000    0.046    0.000    0.059    0.000 structure.py:71(_elements)
+    89000    0.024    0.000    0.047    0.000 ast.py:284(iter_child_nodes)
+   282000    0.023    0.000    0.032    0.000 ast.py:272(iter_fields)
+   447000    0.021    0.000    0.021    0.000 {built-in method builtins.isinstance}
+     1000    0.017    0.000    0.060    0.000 structure.py:43(_normalize)
+     1000    0.016    0.000    0.067    0.000 structure.py:12(_exclude)
+     1000    0.013    0.000    0.211    0.000 structure.py:83(ast_grams)
+    49000    0.012    0.000    0.070    0.000 ast.py:384(walk)
+     1000    0.011    0.000    0.011    0.000 {built-in method builtins.compile}
+   220002    0.011    0.000    0.011    0.000 {built-in method builtins.getattr}
+    46000    0.008    0.000    0.055    0.000 {method 'extend' of 'collections.deque' objects}
+14000/1000    0.004    0.000    0.008    0.000 dataclasses.py:1411(_asdict_inner)
+     4000    0.003    0.000    0.006    0.000 dataclasses.py:1357(fields)
+     1000    0.003    0.000    0.017    0.000 submission.py:82(parse_submission)
+     1000    0.003    0.000    0.003    0.000 encoder.py:207(iterencode)

@@ -54,7 +54,8 @@ def compare(a: Features, b: Features) -> dict:
 
 
 def all_pairs(items: Iterable[Features]) -> Iterator[dict]:
-    for a, b in combinations(items, 2):
+    versions = {item.submission_id: item for item in items}
+    for a, b in combinations(versions.values(), 2):
         if eligible(a, b):
             yield compare(a, b)
 

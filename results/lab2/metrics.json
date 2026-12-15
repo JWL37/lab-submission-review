@@ -1,0 +1,62 @@
+{
+  "tune": {
+    "token": {
+      "threshold": 0.0625,
+      "total": 22,
+      "scored": 22,
+      "TP": 12,
+      "FP": 0,
+      "TN": 10,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "F1": 1.0,
+      "undefined": 0,
+      "undefined_fraction": 0.0
+    },
+    "ast": {
+      "threshold": 1.0,
+      "total": 22,
+      "scored": 22,
+      "TP": 12,
+      "FP": 0,
+      "TN": 10,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "F1": 1.0,
+      "undefined": 0,
+      "undefined_fraction": 0.0
+    }
+  },
+  "evaluation": {
+    "token": {
+      "threshold": 0.0625,
+      "total": 26,
+      "scored": 25,
+      "TP": 12,
+      "FP": 13,
+      "TN": 0,
+      "FN": 0,
+      "precision": 0.48,
+      "recall": 1.0,
+      "F1": 0.6486486486486487,
+      "undefined": 1,
+      "undefined_fraction": 0.038461538461538464
+    },
+    "ast": {
+      "threshold": 1.0,
+      "total": 26,
+      "scored": 24,
+      "TP": 12,
+      "FP": 10,
+      "TN": 2,
+      "FN": 0,
+      "precision": 0.5454545454545454,
+      "recall": 1.0,
+      "F1": 0.7058823529411765,
+      "undefined": 2,
+      "undefined_fraction": 0.07692307692307693
+    }
+  }
+}

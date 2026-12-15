@@ -27,6 +27,13 @@ def _exclude(tree: ast.Module, code: str, spans: tuple[Span, ...]) -> None:
                 if blocked.issuperset(lines):
                     children.remove(child)
                     removed.update(lines)
+    if removed == blocked:
+        return
+    for node in ast.walk(tree):
+        # Строка с # внутри литерала остаётся частью значения.
+        if isinstance(node, ast.Constant) and node.lineno < node.end_lineno:
+            if not blocked.isdisjoint(range(node.lineno, node.end_lineno + 1)):
+                raise ValueError(f"Шаблон разрезает литерал в строке {node.lineno}")
     lines = code.splitlines()
     for i in sorted(blocked - removed):
         if lines[i - 1].strip() and not lines[i - 1].lstrip().startswith("#"):

@@ -72,6 +72,12 @@ class StructureTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SyntaxError"):
             structure("x =", "x =")
 
+    def test_template_inside_literal_is_not_a_comment(self):
+        code = 'x = """a\n# shared\nc"""'
+        with self.assertRaisesRegex(ValueError, "литерал"):
+            structure(code, "# shared")
+        self.assertFalse(structure(code, code))
+
     def test_unsupported(self):
         with self.assertRaisesRegex(ValueError, "FunctionDef"):
             structure("def solve():\n    def inner(): pass")

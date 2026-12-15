@@ -1,0 +1,170 @@
+{
+  "before": {
+    "allowed_template": "from typing import Iterable\n",
+    "token": {
+      "report_version": 1,
+      "method": "token",
+      "algorithm_version": "1.0",
+      "assignment_id": "sum",
+      "config_hash": "9a6f71be9ef575327abeaf50ba4aacdd2f069c18e322c1c87d35cbb76c4e6c6d",
+      "left": {
+        "submission_id": "e0",
+        "submission_hash": "d6f8aaa555a20c9f68891354de998d93798632cb40de94dec13e62ed853d0bc0",
+        "template": [
+          [
+            1,
+            1
+          ]
+        ],
+        "size": 8
+      },
+      "right": {
+        "submission_id": "e1",
+        "submission_hash": "2edb2aa53d4acc82b634bd8893227debc7369474f5a13ccec695d1073ab38f87",
+        "template": [
+          [
+            1,
+            1
+          ]
+        ],
+        "size": 8
+      },
+      "score": 1.0,
+      "intersection": 8,
+      "union": 8,
+      "explanation": "Жаккар по тройкам токенов вне шаблона.",
+      "evidence": [
+        {
+          "field": "code",
+          "gram": [
+            [
+              1,
+              "def"
+            ],
+            [
+              1,
+              "solve"
+            ],
+            [
+              55,
+              "("
+            ]
+          ],
+          "left": [
+            3,
+            3
+          ],
+          "right": [
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    "ast": {
+      "report_version": 1,
+      "method": "ast",
+      "algorithm_version": "1.0",
+      "assignment_id": "sum",
+      "config_hash": "1d500d5cf055bb6ea92cb8126df5f8b88c3c399d07e11211ef6a4fbbeeee67e3",
+      "left": {
+        "submission_id": "e0",
+        "submission_hash": "d6f8aaa555a20c9f68891354de998d93798632cb40de94dec13e62ed853d0bc0",
+        "template": [
+          [
+            1,
+            1
+          ]
+        ],
+        "size": 52
+      },
+      "right": {
+        "submission_id": "e1",
+        "submission_hash": "2edb2aa53d4acc82b634bd8893227debc7369474f5a13ccec695d1073ab38f87",
+        "template": [
+          [
+            1,
+            1
+          ]
+        ],
+        "size": 52
+      },
+      "score": 1.0,
+      "intersection": 52,
+      "union": 52,
+      "explanation": "Жаккар по тройкам AST после нормализации имён по первому появлению.",
+      "evidence": []
+    }
+  },
+  "after": {
+    "allowed_template": "from typing import Iterable\n\ndef solve(values):\n    return sum(values)\n",
+    "token": {
+      "report_version": 1,
+      "method": "token",
+      "algorithm_version": "1.0",
+      "assignment_id": "sum",
+      "config_hash": "aeb5bda72e04820cde72507c895fcda14cc433aa080f3d21d7939e5019f5f590",
+      "left": {
+        "submission_id": "e0",
+        "submission_hash": "d6f8aaa555a20c9f68891354de998d93798632cb40de94dec13e62ed853d0bc0",
+        "template": [
+          [
+            1,
+            4
+          ]
+        ],
+        "size": 0
+      },
+      "right": {
+        "submission_id": "e1",
+        "submission_hash": "2edb2aa53d4acc82b634bd8893227debc7369474f5a13ccec695d1073ab38f87",
+        "template": [
+          [
+            1,
+            4
+          ]
+        ],
+        "size": 0
+      },
+      "score": null,
+      "intersection": 0,
+      "union": 0,
+      "explanation": "Недостаточно данных: оба множества троек пусты.",
+      "evidence": []
+    },
+    "ast": {
+      "report_version": 1,
+      "method": "ast",
+      "algorithm_version": "1.0",
+      "assignment_id": "sum",
+      "config_hash": "fc915f68b45adae6c6d3ba15c9c540d991125f70bb7e9e34a355c38344cbd08e",
+      "left": {
+        "submission_id": "e0",
+        "submission_hash": "d6f8aaa555a20c9f68891354de998d93798632cb40de94dec13e62ed853d0bc0",
+        "template": [
+          [
+            1,
+            4
+          ]
+        ],
+        "size": 0
+      },
+      "right": {
+        "submission_id": "e1",
+        "submission_hash": "2edb2aa53d4acc82b634bd8893227debc7369474f5a13ccec695d1073ab38f87",
+        "template": [
+          [
+            1,
+            4
+          ]
+        ],
+        "size": 0
+      },
+      "score": null,
+      "intersection": 0,
+      "union": 0,
+      "explanation": "Недостаточно данных: оба множества троек пусты.",
+      "evidence": []
+    }
+  }
+}

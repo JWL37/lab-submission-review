@@ -57,7 +57,7 @@ class ComparisonTests(unittest.TestCase):
         result = top_k(q, [b, bad, same, other, q, a], 2)
         self.assertEqual([r["right"]["submission_id"] for r in result], ["a", "b"])
         self.assertEqual(len(top_k(q, [b, a], 1)), 1)
-        self.assertEqual(len(list(all_pairs([q, a, b, same, other]))), 4)
+        self.assertEqual(len(list(all_pairs([q, a, b, same, other, a]))), 4)
         self.assertEqual(len(top_k(q, [bad, a, b], 10)), 2)
         with self.assertRaises(ValueError):
             compare(q, same)

@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-
 from dataclasses import asdict, dataclass
 
 from .analysis import template_ranges
@@ -75,6 +74,8 @@ def extractor(assignments: dict[str, Assignment], methods: tuple[str, ...] = ("t
     }
 
     def prepare(item: Submission, digest: str) -> dict[str, Features]:
+        if item.assignment_id not in assignments:
+            raise ValueError(f"Неизвестное задание {item.assignment_id} у {item.submission_id}")
         assignment = assignments[item.assignment_id]
         template = template_ranges(item.code, assignment.allowed_template)
         result = {}

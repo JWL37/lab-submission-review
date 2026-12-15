@@ -1,0 +1,44 @@
+         391135 function calls (378131 primitive calls) in 0.083 seconds
+
+   Ordered by: cumulative time
+   List reduced from 74 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.083    0.083 benchmark.py:120(operation)
+        1    0.000    0.000    0.083    0.083 benchmark.py:51(collect)
+     1001    0.001    0.000    0.083    0.000 features.py:15(_extract)
+     1000    0.001    0.000    0.044    0.000 features.py:76(prepare)
+     1000    0.014    0.000    0.041    0.000 tokens.py:17(token_grams)
+    36000    0.011    0.000    0.021    0.000 tokenize.py:575(_generate_tokens_from_c_tokenizer)
+     1000    0.003    0.000    0.017    0.000 submission.py:82(parse_submission)
+     1000    0.000    0.000    0.014    0.000 submission.py:37(content_hash)
+    35000    0.006    0.000    0.010    0.000 __init__.py:450(_make)
+     2000    0.002    0.000    0.009    0.000 submission.py:47(_object)
+     1000    0.000    0.000    0.008    0.000 dataclasses.py:1387(asdict)
+14000/1000    0.004    0.000    0.007    0.000 dataclasses.py:1411(_asdict_inner)
+     1001    0.001    0.000    0.007    0.000 sources.py:48(_records)
+     1000    0.001    0.000    0.006    0.000 __init__.py:304(loads)
+     1000    0.001    0.000    0.005    0.000 submission.py:42(stable_hash)
+
+
+         391135 function calls (378131 primitive calls) in 0.083 seconds
+
+   Ordered by: internal time
+   List reduced from 74 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     1000    0.014    0.000    0.041    0.000 tokens.py:17(token_grams)
+    36000    0.011    0.000    0.021    0.000 tokenize.py:575(_generate_tokens_from_c_tokenizer)
+    35000    0.006    0.000    0.010    0.000 __init__.py:450(_make)
+14000/1000    0.004    0.000    0.007    0.000 dataclasses.py:1411(_asdict_inner)
+     4000    0.003    0.000    0.005    0.000 dataclasses.py:1357(fields)
+    35000    0.003    0.000    0.003    0.000 {built-in method __new__ of type object at 0x101227cf0}
+     1000    0.003    0.000    0.017    0.000 submission.py:82(parse_submission)
+     1000    0.003    0.000    0.003    0.000 encoder.py:207(iterencode)
+    61000    0.003    0.000    0.003    0.000 {built-in method builtins.len}
+     2000    0.002    0.000    0.009    0.000 submission.py:47(_object)
+    17000    0.002    0.000    0.002    0.000 {method 'setdefault' of 'dict' objects}
+     7000    0.002    0.000    0.003    0.000 submission.py:59(_string)
+    23000    0.002    0.000    0.002    0.000 {method 'append' of 'collections.deque' objects}
+     1000    0.002    0.000    0.002    0.000 decoder.py:351(raw_decode)
+    30000    0.002    0.000    0.002    0.000 dataclasses.py:1372(<genexpr>)

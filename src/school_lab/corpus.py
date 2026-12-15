@@ -40,6 +40,9 @@ def validate_corpus(
     roots = {}
     kinds = {"original", "copy", "format", "rename"}
     for row in origins:
+        for key in ("submission_id", "family_id", "transformation", "split"):
+            if not isinstance(row.get(key), str) or not row[key].strip():
+                raise ValueError(f"Некорректное поле {key} в происхождении")
         sid = row["submission_id"]
         family, split = row["family_id"], row["split"]
         if sid not in versions or sid in by_id:
@@ -47,7 +50,7 @@ def validate_corpus(
         version = versions[sid]
         if (row["assignment_id"], row["student_id"]) != (version.assignment_id, version.student_id):
             raise ValueError(f"Расхождение с исходной версией {sid}")
-        if not isinstance(family, str) or not family.strip() or split not in groups:
+        if split not in groups:
             raise ValueError(f"Нет семейства или части для {sid}")
         if families.setdefault(family, split) != split:
             raise ValueError(f"Утечка семейства {family}")
@@ -72,6 +75,8 @@ def validate_corpus(
 
     seen = set()
     for pair in pairs:
+        if not all(isinstance(pair.get(key), str) for key in ("left", "right")):
+            raise ValueError("Пара должна содержать два строковых ID")
         left, right = pair["left"], pair["right"]
         key = tuple(sorted((left, right)))
         if left not in by_id or right not in by_id:
@@ -82,8 +87,8 @@ def validate_corpus(
         a, b = by_id[left], by_id[right]
         if a["split"] != b["split"]:
             raise ValueError(f"Пара из разных частей {key}")
-        related = pair["derivation_relation"]
-        if type(related) is not bool or type(pair["template_only"]) is not bool:
+        related = pair.get("derivation_relation")
+        if type(related) is not bool or type(pair.get("template_only")) is not bool:
             raise ValueError(f"Нужны логические метки {key}")
         if related != (a["family_id"] == b["family_id"]) or (related and pair["template_only"]):
             raise ValueError(f"Метки противоречат происхождению {key}")

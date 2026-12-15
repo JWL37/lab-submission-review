@@ -1,0 +1,21 @@
+{
+  "assignments": [
+    {
+      "assignment_id": "sum",
+      "allowed_template": "from typing import Iterable\n",
+      "requirements": [
+        "Реализовать solve для суммы списка целых чисел."
+      ]
+    },
+    {
+      "assignment_id": "positive",
+      "allowed_template": "from typing import Sequence\n",
+      "requirements": [
+        "В solve подсчитать количество положительных чисел в списке."
+      ]
+    }
+  ],
+  "origins_hash": "42a4ea8f19ab0711d437fcb4d4a7ae88681057ae4823b5ad4eacab4cad4211f1",
+  "pairs_hash": "1ec3b6cdcd7fce4f1228fdac3d997df591aefcfd6863bf249c889cfabec24104",
+  "submissions_hash": "8e076448d9396b90918a0bf581a33b6db983aaf9da7f346ed8f5f2cf502d90cb"
+}

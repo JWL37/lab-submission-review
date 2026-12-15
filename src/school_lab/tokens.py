@@ -25,15 +25,15 @@ def token_grams(code: str, excluded: tuple[Span, ...]) -> dict[Gram, Span]:
                 continue
             if token.type == tokenize.ERRORTOKEN:
                 raise ValueError(f"Недопустимый токен в строке {token.start[0]}")
-            window.append(token)
+            window.append(((token.type, token.string), token.start[0]))
             if len(window) < 3:
                 continue
-            start, end = window[0].start[0], token.end[0]
+            start, end = window[0][1], token.end[0]
             while block and block[1] < start:
                 block = next(blocks, None)
             if block and block[0] <= end:
                 continue
-            key = tuple((t.type, t.string) for t in window)
+            key = (window[0][0], window[1][0], window[2][0])
             positions.setdefault(key, (start, end))
     except (tokenize.TokenError, SyntaxError) as error:
         raise ValueError(f"Ошибка токенизации: {error}") from error

@@ -1,0 +1,256 @@
+{
+  "python": "3.13.18 (main, Oct 25 2026, 18:31:23) [Clang 17.0.0 (clang-1700.6.4.2)]",
+  "os": "macOS-15.1-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "seed": 3217,
+  "repeats": 3,
+  "settings": {
+    "assignments": [
+      {
+        "assignment_id": "sum",
+        "allowed_template": "from typing import Iterable\n",
+        "requirements": [
+          "Реализовать solve для суммы списка целых чисел."
+        ]
+      },
+      {
+        "assignment_id": "positive",
+        "allowed_template": "from typing import Sequence\n",
+        "requirements": [
+          "В solve подсчитать количество положительных чисел в списке."
+        ]
+      }
+    ],
+    "origins_hash": "42a4ea8f19ab0711d437fcb4d4a7ae88681057ae4823b5ad4eacab4cad4211f1",
+    "pairs_hash": "1ec3b6cdcd7fce4f1228fdac3d997df591aefcfd6863bf249c889cfabec24104",
+    "submissions_hash": "8e076448d9396b90918a0bf581a33b6db983aaf9da7f346ed8f5f2cf502d90cb"
+  },
+  "sha256": {
+    "100": "c1423d4573d2b341fc2d3b966e7c3cf52d929c525c05d3d079c0ad8e08ef1d61",
+    "1000": "7a5bca142f27e818394072a3dcc73dc7b2e8369099c8a146e97b4cf3e27be7e7",
+    "5000": "b34d1e966e78d6b0d36931be4768d19cebc01b6b135ffd4589e375a226ad5f84"
+  },
+  "preparation": "JSONL read + validation + hashes + template + trigrams + index",
+  "comparison": "48 labelled pairs from prepared index, including explanations, no file output",
+  "measurement": "perf_counter and tracemalloc in separate runs, gc.collect before each",
+  "methods": {
+    "token": {
+      "pairs": {
+        "seconds": {
+          "samples": [
+            0.0001594159984961152,
+            0.0001200829865410924,
+            0.00011600006837397814
+          ],
+          "median": 0.0001200829865410924
+        },
+        "peak_bytes": {
+          "samples": [
+            54768,
+            54768,
+            54768
+          ],
+          "median": 54768
+        },
+        "retained_bytes": {
+          "samples": [
+            54600,
+            54600,
+            54600
+          ],
+          "median": 54600
+        }
+      },
+      "100": {
+        "grams": 1700,
+        "seconds": {
+          "samples": [
+            0.003592583001591265,
+            0.003492542076855898,
+            0.003421375062316656
+          ],
+          "median": 0.003492542076855898
+        },
+        "peak_bytes": {
+          "samples": [
+            577665,
+            577944,
+            577592
+          ],
+          "median": 577665
+        },
+        "retained_bytes": {
+          "samples": [
+            536379,
+            536766,
+            536481
+          ],
+          "median": 536481
+        }
+      },
+      "1000": {
+        "grams": 17000,
+        "seconds": {
+          "samples": [
+            0.032989167026244104,
+            0.032693583983927965,
+            0.03332624991890043
+          ],
+          "median": 0.032989167026244104
+        },
+        "peak_bytes": {
+          "samples": [
+            5231240,
+            5230232,
+            5231013
+          ],
+          "median": 5231013
+        },
+        "retained_bytes": {
+          "samples": [
+            5166677,
+            5165701,
+            5166514
+          ],
+          "median": 5166514
+        }
+      },
+      "5000": {
+        "grams": 85000,
+        "seconds": {
+          "samples": [
+            0.159381499979645,
+            0.1601764999795705,
+            0.15931641694623977
+          ],
+          "median": 0.159381499979645
+        },
+        "peak_bytes": {
+          "samples": [
+            24046315,
+            24046266,
+            24046340
+          ],
+          "median": 24046315
+        },
+        "retained_bytes": {
+          "samples": [
+            23866581,
+            23866647,
+            23866643
+          ],
+          "median": 23866643
+        }
+      }
+    },
+    "ast": {
+      "pairs": {
+        "seconds": {
+          "samples": [
+            0.00018095807172358036,
+            0.00015787500888109207,
+            0.00015604204963892698
+          ],
+          "median": 0.00015787500888109207
+        },
+        "peak_bytes": {
+          "samples": [
+            50464,
+            50464,
+            50464
+          ],
+          "median": 50464
+        },
+        "retained_bytes": {
+          "samples": [
+            44512,
+            44512,
+            44512
+          ],
+          "median": 44512
+        }
+      },
+      "100": {
+        "grams": 8400,
+        "seconds": {
+          "samples": [
+            0.008462209021672606,
+            0.00857491698116064,
+            0.008524958044290543
+          ],
+          "median": 0.008524958044290543
+        },
+        "peak_bytes": {
+          "samples": [
+            1820280,
+            1818907,
+            1819102
+          ],
+          "median": 1819102
+        },
+        "retained_bytes": {
+          "samples": [
+            1777147,
+            1775821,
+            1775969
+          ],
+          "median": 1775969
+        }
+      },
+      "1000": {
+        "grams": 84000,
+        "seconds": {
+          "samples": [
+            0.08725837501697242,
+            0.08561937499325722,
+            0.08444858307484537
+          ],
+          "median": 0.08561937499325722
+        },
+        "peak_bytes": {
+          "samples": [
+            17579048,
+            17579305,
+            17578694
+          ],
+          "median": 17579048
+        },
+        "retained_bytes": {
+          "samples": [
+            17512299,
+            17512520,
+            17511904
+          ],
+          "median": 17512299
+        }
+      },
+      "5000": {
+        "grams": 420000,
+        "seconds": {
+          "samples": [
+            0.43477616691961884,
+            0.43142554198857397,
+            0.4502335420111194
+          ],
+          "median": 0.43477616691961884
+        },
+        "peak_bytes": {
+          "samples": [
+            85983810,
+            85983387,
+            85983778
+          ],
+          "median": 85983778
+        },
+        "retained_bytes": {
+          "samples": [
+            85801655,
+            85801276,
+            85801673
+          ],
+          "median": 85801655
+        }
+      }
+    }
+  }
+}
