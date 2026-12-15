@@ -104,6 +104,7 @@ class Lab4CLI(unittest.TestCase):
         self.assertEqual(self.marker.read_text().splitlines(), [saved["report_id"]])
         self.assertEqual(saved, self.run_cli("report", resumed["job_id"]))
         self.assertEqual(len(resumed["attempts"]), 1)
+        self.assertEqual(self.run_cli("decisions", saved["report_id"]), [])
 
     def test_exhausted(self):
         self.run_cli(*self.args, "--max-attempts", 2, crash="before", code=71)
@@ -154,3 +155,19 @@ class Lab4CLI(unittest.TestCase):
         self.assertEqual(self.run_cli("diagnostics")["attempts"], 0)
         with closing(SQLiteJobs(self.db, readonly=True)) as store:
             self.assertFalse(store.has_chains)
+
+    def test_review(self):
+        job = self.run_cli(*self.args)["jobs"][0]
+        report = self.run_cli("report", job["job_id"])
+        rid = report["report_id"]
+        self.assertEqual(self.run_cli("decisions", rid), [])
+        args = ["decide", rid, "--teacher-id", "teacher-private", "--outcome"]
+        self.assertEqual(self.run_cli(*args, "policy_violation", code=1)["code"], "missing_rationale")
+        first = self.run_cli(*args, "needs_clarification", "--public-comment", "Поясните.")
+        second = self.run_cli(*args, "no_issue", "--rationale", "private", "--public-comment", "Спасибо.")
+        self.assertEqual(self.run_cli("decisions", rid), [first, second])
+        result = self.run_cli("feedback", rid, "--student-id", FIRST["student_id"])
+        self.assertEqual(result, {"report": report, "outcome": "no_issue", "public_comment": "Спасибо."})
+        denial = self.run_cli("feedback", rid, "--student-id", SECOND["student_id"], code=1)
+        self.assertEqual(set(denial), {"code", "message"})
+        self.assertEqual(denial["code"], "not_owner")

@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "wheel_sha256": "3cc07b5ceed3fbda3d7e9b8c3ccdf618fddd48f5a391aba6c3e5af772b724412",
+  "python": "3.13.18",
+  "system": "Darwin",
+  "machine": "arm64",
+  "backup_s": 0.0924397079506889,
+  "restore_s": 0.0916069159284234,
+  "bytes": 86016,
+  "verification": "ok"
+}

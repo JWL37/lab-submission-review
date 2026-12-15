@@ -9,6 +9,8 @@ from pathlib import Path
 import sqlite3
 import sys
 
+from .backup import copy_database
+from .decisions import TeacherDecision, decide, feedback, history
 from .diagnostics import Journal, diagnostics, outcome
 from .intake import MemoryRepository, Repository, SubmissionService
 from .jobs import JobError, JobStore, MemoryJobs, existing
@@ -124,6 +126,11 @@ def _import(path: Path, repository: Repository) -> int:
 
 
 def _run(args: argparse.Namespace) -> int:
+    if args.command in ("backup", "restore"):
+        source, target = (args.db, args.output) if args.command == "backup" else (args.input, args.db)
+        copy_database(source, target)
+        print(json.dumps({"path": str(target), "bytes": target.stat().st_size}))
+        return 0
     if args.command == "import":
         return _import(args.path, MemoryRepository())
     if args.command == "analyze":
@@ -131,7 +138,20 @@ def _run(args: argparse.Namespace) -> int:
     if args.command == "submit":
         with closing(SQLiteJobs(args.db, initialize=True)) as store:
             return _import(args.path, store)
+    if args.command == "decide":
+        decision = TeacherDecision(args.report_id, args.teacher_id, args.outcome,
+                                   args.rationale, args.public_comment)
+        with closing(SQLiteJobs(args.db)) as store:
+            decide(store, decision)
+        print(json.dumps(asdict(decision), ensure_ascii=False))
+        return 0
     with closing(SQLiteJobs(args.db, readonly=True)) as store:
+        if args.command == "decisions":
+            print(json.dumps([asdict(d) for d in history(store, args.report_id)], ensure_ascii=False))
+            return 0
+        if args.command == "feedback":
+            print(json.dumps(feedback(store, args.report_id, args.student_id), ensure_ascii=False))
+            return 0
         if args.command == "diagnostics":
             print(json.dumps(diagnostics(store)))
             return 0
@@ -152,6 +172,25 @@ def main(argv: list[str] | None = None, *, plugins: dict[str, Plugin] | None = N
         read = commands.add_parser(name, help=help_text)
         read.add_argument("job_id")
         read.add_argument("--db", type=Path, required=True)
+    for name, help_text in (("decide", "Добавить решение преподавателя"),
+                            ("decisions", "Прочитать историю решений"),
+                            ("feedback", "Показать отзыв владельцу сдачи")):
+        review = commands.add_parser(name, help=help_text)
+        review.add_argument("report_id")
+        review.add_argument("--db", type=Path, required=True)
+        if name == "decide":
+            review.add_argument("--teacher-id", required=True)
+            review.add_argument("--outcome", required=True)
+            review.add_argument("--rationale", default="")
+            review.add_argument("--public-comment", default="")
+        elif name == "feedback":
+            review.add_argument("--student-id", required=True)
+    backup = commands.add_parser("backup", help="Создать резервную копию SQLite")
+    backup.add_argument("--db", type=Path, required=True)
+    backup.add_argument("--output", type=Path, required=True)
+    restore = commands.add_parser("restore", help="Восстановить SQLite в новый файл")
+    restore.add_argument("--input", type=Path, required=True)
+    restore.add_argument("--db", type=Path, required=True)
     diag = commands.add_parser("diagnostics", help="Сводка сохранённых попыток")
     diag.add_argument("--db", type=Path, required=True)
     analyze = commands.add_parser("analyze", help="Запустить одну проверку или пакет")

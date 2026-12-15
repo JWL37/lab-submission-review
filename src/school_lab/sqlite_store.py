@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS chain_attempts (
     duration_ms REAL,
     UNIQUE (correlation_id, position)
 );
+CREATE TABLE IF NOT EXISTS teacher_decisions (
+    seq INTEGER PRIMARY KEY,
+    decision_id TEXT NOT NULL UNIQUE,
+    report_id TEXT NOT NULL REFERENCES analysis_reports(report_id),
+    teacher_id TEXT NOT NULL CHECK(length(trim(teacher_id)) > 0),
+    outcome TEXT NOT NULL CHECK(outcome IN ('no_issue','needs_clarification','policy_violation')),
+    rationale TEXT NOT NULL CHECK(outcome != 'policy_violation' OR length(trim(rationale)) > 0),
+    public_comment TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS decisions_by_report ON teacher_decisions(report_id, seq);
 """
 
 
@@ -86,9 +97,9 @@ class SQLiteJobs:
                 if not initialize:
                     self.db.execute("SELECT job_id FROM analysis_jobs LIMIT 0")
                 self.db.executescript(_SCHEMA)
-            self.has_chains = bool(self.db.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='analysis_chains'"
-            ).fetchone())
+            tables = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.has_chains = "analysis_chains" in tables
+            self.has_decisions = "teacher_decisions" in tables
             self.interrupted: list[str] = []
         except BaseException:
             self.close()
