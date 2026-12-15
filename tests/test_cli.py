@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from school_lab.submission import SubmissionError, parse_submission
-from test_submission import EXAMPLES
+from tests.fixtures import EXAMPLES
 
 
 class CLITests(unittest.TestCase):
@@ -52,3 +52,17 @@ class CLITests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(json.loads(result.stderr)["code"], "source_unavailable")
+
+    def test_demo_registers_third_analyzer(self):
+        result = subprocess.run(
+            [sys.executable, EXAMPLES / "demo.py"], capture_output=True, text=True,
+            check=True, timeout=10,
+        )
+        data = json.loads(result.stdout)
+        self.assertEqual(len(data["reports"]), 6)
+        declarations = {
+            report["submission_id"]: report["findings"][0]["explanation"]
+            for report in data["reports"] if report["analyzer_id"] == "declaration"
+        }
+        self.assertIn("не использовал", declarations["sub-001"])
+        self.assertIn("инструмент и цель", declarations["sub-002"])

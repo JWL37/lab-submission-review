@@ -8,7 +8,7 @@ from school_lab.intake import MemoryRepository, SubmissionService
 from school_lab.sources import JSONLSource, import_source
 from school_lab.submission import SubmissionError
 
-from test_submission import EXAMPLES, FIRST
+from tests.fixtures import EXAMPLES, FIRST
 
 
 class IntakeTests(unittest.TestCase):

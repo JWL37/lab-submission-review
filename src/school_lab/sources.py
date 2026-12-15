@@ -1,10 +1,12 @@
 """Построчное чтение и импорт с частичным успехом."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from copy import deepcopy
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+from typing import Protocol
 
 from .intake import SubmissionService
 from .submission import SubmissionError
@@ -15,6 +17,19 @@ class Record:
     line_no: int
     raw: object = None
     error: SubmissionError | None = None
+
+
+class SubmissionSource(Protocol):
+    def open(self) -> AbstractContextManager[Iterator[Record]]: ...
+
+
+class MemorySource:
+    def __init__(self, rows: Iterable[object]) -> None:
+        self._rows = deepcopy(list(rows))
+
+    @contextmanager
+    def open(self) -> Iterator[Iterator[Record]]:
+        yield (Record(i, deepcopy(raw)) for i, raw in enumerate(self._rows, start=1))
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -62,7 +77,7 @@ class ImportSummary:
     errors: list[dict[str, str | int]] = field(default_factory=list)
 
 
-def import_source(source: JSONLSource, service: SubmissionService) -> ImportSummary:
+def import_source(source: SubmissionSource, service: SubmissionService) -> ImportSummary:
     summary = ImportSummary()
     with source.open() as records:
         for record in records:

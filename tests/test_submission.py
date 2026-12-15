@@ -1,14 +1,9 @@
 from copy import deepcopy
 from dataclasses import FrozenInstanceError, asdict
-import json
-from pathlib import Path
 import unittest
 
 from school_lab.submission import SubmissionError, parse_submission
-
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-FIRST, SECOND = map(json.loads, (EXAMPLES / "submissions.jsonl").read_text(encoding="utf-8").splitlines())
+from tests.fixtures import FIRST, SECOND
 
 
 class ValidationTests(unittest.TestCase):
