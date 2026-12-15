@@ -1,0 +1,96 @@
+{
+  "seed": 3217,
+  "python": "3.13.18",
+  "system": "macOS-15.1-arm64-arm-64bit-Mach-O",
+  "sha256": {
+    "submissions.jsonl": "e7f42dd7660026e110c7605da0d57423e08b627b229f1dbb99515ad5426b810a",
+    "assignments.json": "14b40d40e7c07ce54bf41ef625f0c51865adb17474b06d5f8ba9bcb978ce3d24",
+    "requests.jsonl": "36ccbea0c6417d0766500a237ed5a8b07ab564618d516a67d53f6593c9151712"
+  },
+  "runs": [
+    {
+      "limit": 1,
+      "wall_s": 0.010652249911800027,
+      "jobs_per_second": 375.5075249942269,
+      "outcomes": [
+        "succeeded",
+        "failed",
+        "failed",
+        "succeeded"
+      ],
+      "logical_jobs": 4,
+      "attempts": 4,
+      "retries": 0,
+      "statuses": {
+        "succeeded": 2,
+        "failed": 2
+      },
+      "errors": {
+        "dependency_unavailable": 2
+      },
+      "duration_ms": 7.269666879437864,
+      "unknown_durations": 0
+    },
+    {
+      "limit": 3,
+      "wall_s": 1.093374750111252,
+      "jobs_per_second": 3.658398000862006,
+      "outcomes": [
+        "succeeded",
+        "succeeded",
+        "failed",
+        "succeeded"
+      ],
+      "logical_jobs": 4,
+      "attempts": 8,
+      "retries": 4,
+      "statuses": {
+        "succeeded": 3,
+        "failed": 1
+      },
+      "errors": {
+        "dependency_unavailable": 5
+      },
+      "duration_ms": 8.707374916411936,
+      "unknown_durations": 0
+    }
+  ],
+  "crashes": [
+    {
+      "point": "before",
+      "recovery_s": 0.7455732499947771,
+      "repeated_calls": 1,
+      "lost": 0,
+      "duplicates": 0,
+      "saved_before": 0,
+      "logical_jobs": 1,
+      "attempts": 2,
+      "retries": 1,
+      "statuses": {
+        "succeeded": 1
+      },
+      "errors": {
+        "interrupted": 1
+      },
+      "duration_ms": 1.71999994199723,
+      "unknown_durations": 1
+    },
+    {
+      "point": "after",
+      "recovery_s": 0.2677094170358032,
+      "repeated_calls": 0,
+      "lost": 0,
+      "duplicates": 0,
+      "saved_before": 1,
+      "logical_jobs": 1,
+      "attempts": 1,
+      "retries": 0,
+      "statuses": {
+        "succeeded": 1
+      },
+      "errors": {},
+      "duration_ms": 0.29258301947265863,
+      "unknown_durations": 0
+    }
+  ]
+}

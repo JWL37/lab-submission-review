@@ -10,6 +10,7 @@ from uuid import uuid4
 from .intake import MemoryRepository, Repository
 from .reports import AnalysisReport
 from .submission import Submission
+from .retry import category
 
 type Status = Literal["queued", "running", "succeeded", "failed", "cancelled", "timed_out"]
 
@@ -65,15 +66,59 @@ class AnalysisJob:
             raise JobError("invalid_report", "Отчёт относится к другой попытке анализа")
 
 
+@dataclass(frozen=True, slots=True)
+class Chain:
+    correlation_id: str
+    limit: int
+    version: str | None
+    jobs: tuple[AnalysisJob, ...]
+    stopped: bool = False
+    report_id: str | None = None
+
+    @property
+    def latest(self) -> AnalysisJob:
+        return self.jobs[-1]
+
+    @property
+    def retryable(self) -> bool:
+        error = self.latest.error_code
+        return (not self.stopped and self.report_id is None and len(self.jobs) < self.limit
+                and self.latest.status == "failed"
+                and (category(error) == "transient" or error == "interrupted"))
+
+    @property
+    def status(self) -> Status:
+        return "cancelled" if self.stopped else self.latest.status
+
+    def check_next(self, previous: str, payload: tuple[str, str, str], version: str | None) -> None:
+        if (not self.retryable or self.latest.job_id != previous or self.latest.payload != payload
+                or self.version != version):
+            raise JobError("conflict", "Продолжение цепочки недопустимо")
+
+
+def check_limit(limit: int) -> None:
+    if type(limit) is not int or not 1 <= limit <= 2**63 - 1:
+        raise ValueError("Нужен положительный целый лимит попыток в диапазоне SQLite")
+
+
+def check_replay(saved: AnalysisReport, report: AnalysisReport | None) -> AnalysisReport:
+    if saved != report:
+        raise JobError("conflict", "Опубликованный отчёт нельзя заменить")
+    return saved
+
+
 class JobStore(Repository, Protocol):
     requires_key: bool
 
     def find(self, key: str) -> AnalysisJob | None: ...
-    def create(self, item: Submission, analyzer: str, config: str, key: str) -> AnalysisJob: ...
+    def chain(self, job_id: str) -> Chain: ...
+    def stop_retries(self, job_id: str) -> None: ...
+    def create(self, item: Submission, analyzer: str, config: str, key: str, *,
+               limit: int = 1, version: str | None = None, previous: str | None = None) -> AnalysisJob: ...
     def job(self, job_id: str) -> AnalysisJob: ...
     def report(self, job_id: str) -> AnalysisReport: ...
     def update(self, job_id: str, status: Status, error: str | None = None,
-               report: AnalysisReport | None = None) -> None: ...
+               report: AnalysisReport | None = None, *, duration: float | None = None) -> AnalysisReport | None: ...
 
 
 def existing(store: JobStore, key: str | None, item: Submission, analyzer: str,
@@ -93,22 +138,42 @@ class MemoryJobs(MemoryRepository):
         super().__init__()
         self._jobs: dict[str, AnalysisJob] = {}
         self._reports: dict[str, AnalysisReport] = {}
+        self._chains: dict[str, Chain] = {}
+        self._links: dict[str, str] = {}
         self._keys: dict[str, str] = {}
         self._counts: dict[tuple[str, str, str], int] = {}
 
     def find(self, key: str) -> AnalysisJob | None:
         return self.job(self._keys[key]) if key in self._keys else None
 
-    def create(self, item: Submission, analyzer: str, config: str, key: str) -> AnalysisJob:
+    def create(self, item: Submission, analyzer: str, config: str, key: str, *,
+               limit: int = 1, version: str | None = None, previous: str | None = None) -> AnalysisJob:
+        check_limit(limit)
         if not key.strip() or key in self._keys or self.get(item.submission_id) != item:
             raise JobError("invalid_request", "Нужны принятая сдача и свободный ключ")
         payload = item.content_hash, analyzer, config
         number = self._counts.get(payload, 0) + 1
         job = AnalysisJob(item.submission_id, *payload, number, key)
+        if previous is None:
+            chain = Chain(str(uuid4()), limit, version, ())
+        else:
+            chain = self.chain(previous)
+            chain.check_next(previous, payload, version)
+        self._links[job.job_id] = chain.correlation_id
+        self._chains[chain.correlation_id] = replace(chain, jobs=(*chain.jobs, job))
         self._counts[payload] = number
         self._keys[key] = job.job_id
         self._jobs[job.job_id] = job
         return job
+
+    def chain(self, job_id: str) -> Chain:
+        self.job(job_id)
+        return self._chains[self._links[job_id]]
+
+    def stop_retries(self, job_id: str) -> None:
+        chain = self.chain(job_id)
+        if chain.retryable:
+            self._chains[chain.correlation_id] = replace(chain, stopped=True)
 
     def job(self, job_id: str) -> AnalysisJob:
         if job_id not in self._jobs:
@@ -122,9 +187,21 @@ class MemoryJobs(MemoryRepository):
         return self._reports[job_id]
 
     def update(self, job_id: str, status: Status, error: str | None = None,
-               report: AnalysisReport | None = None) -> None:
-        updated = self.job(job_id).transition(status, error)
+               report: AnalysisReport | None = None, *, duration: float | None = None) -> AnalysisReport | None:
+        current = self.job(job_id)
+        if current.status == status == "succeeded" and error is None:
+            return check_replay(self.report(job_id), report)
+        chain = self.chain(job_id)
+        if status == "succeeded" and chain.report_id is not None:
+            raise JobError("conflict", "Цепочка уже завершена")
+        updated = current.transition(status, error)
         updated.check_report(report)
         if report is not None:
+            if any(r.report_id == report.report_id for r in self._reports.values()):
+                raise JobError("conflict", "Идентификатор отчёта занят")
             self._reports[job_id] = report
         self._jobs[job_id] = updated
+        self._chains[chain.correlation_id] = replace(
+            chain, jobs=(*chain.jobs[:-1], updated), report_id=report.report_id if report else None,
+        )
+        return report

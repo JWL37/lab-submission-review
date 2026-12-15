@@ -9,10 +9,11 @@ from pathlib import Path
 import sqlite3
 import sys
 
+from .diagnostics import Journal, diagnostics, outcome
 from .intake import MemoryRepository, Repository, SubmissionService
 from .jobs import JobError, JobStore, MemoryJobs, existing
 from .reports import AnalysisContext, Assignment, load_assignments
-from .runner import JobRunner
+from .runner import JobRunner, Plugin
 from .sources import JSONLSource, MemorySource, Record, SubmissionSource, import_source
 from .sqlite_store import SQLiteJobs
 from .submission import SubmissionError
@@ -50,11 +51,12 @@ def _request(record: Record, store: JobStore, runner: JobRunner | None,
 
 
 async def _batch(args: argparse.Namespace, store: JobStore, source: SubmissionSource,
-                 owner: bool) -> dict:
+                 owner: bool, journal: Journal | None) -> dict:
     assignments = load_assignments(args.assignments)
     jobs, errors = [], []
     executor = JobRunner(store, concurrency_limit=args.concurrency_limit, queue_limit=args.queue_limit,
-                         timeout=args.timeout) if owner else nullcontext(None)
+                         timeout=args.timeout, plugins=args.plugins, emit=journal,
+                         resume=args.resume, max_attempts=args.max_attempts or 1) if owner else nullcontext(None)
     async with executor as runner:
         with source.open() as records:
             for record in records:
@@ -65,7 +67,28 @@ async def _batch(args: argparse.Namespace, store: JobStore, source: SubmissionSo
                 else:
                     jobs.append((record.line_no, job_id))
                 await asyncio.sleep(0)  # Передать управление работникам между запросами.
-    return {"jobs": [{"line_no": n, **asdict(store.job(i))} for n, i in jobs], "errors": errors}
+    rows = []
+    for line, job_id in jobs:
+        if args.resume or args.max_attempts is not None:
+            data = outcome(store.chain(job_id))
+            if runner and data["root_job_id"] in runner.rejections:
+                errors.append({"line_no": line, "code": "queue_full", "message": "Нет места для повтора"})
+        else:
+            data = asdict(store.job(job_id))
+        rows.append({"line_no": line, **data})
+    return {"jobs": rows, "errors": errors}
+
+
+def _process(args, store, source, owner=True):
+    if args.resume and not owner:
+        raise JobError("executor_busy", "С этой базой уже работает исполнитель")
+    output = args.log_file.open("a", encoding="utf-8") if args.log_file else nullcontext(None)
+    with output as stream:
+        journal = Journal(store, stream) if stream else None
+        if journal and isinstance(store, SQLiteJobs):
+            for job_id in store.interrupted:
+                journal("interrupted", job_id)
+        return asyncio.run(_batch(args, store, source, owner, journal))
 
 
 def _analyze(args: argparse.Namespace) -> int:
@@ -77,11 +100,11 @@ def _analyze(args: argparse.Namespace) -> int:
                                 "idempotency_key": args.key}])
     if args.db:
         with closing(SQLiteJobs(args.db)) as store, store.executor_lock() as owner:
-            result = asyncio.run(_batch(args, store, source, owner))
+            result = _process(args, store, source, owner)
     else:
         memory = MemoryJobs()
         summary = import_source(JSONLSource(args.submissions), SubmissionService(memory))
-        result = asyncio.run(_batch(args, memory, source, True))
+        result = _process(args, memory, source)
         result["import"] = asdict(summary)
 
     failed = any(job["status"] in ("failed", "cancelled", "timed_out") for job in result["jobs"])
@@ -109,12 +132,15 @@ def _run(args: argparse.Namespace) -> int:
         with closing(SQLiteJobs(args.db, initialize=True)) as store:
             return _import(args.path, store)
     with closing(SQLiteJobs(args.db, readonly=True)) as store:
+        if args.command == "diagnostics":
+            print(json.dumps(diagnostics(store)))
+            return 0
         data = store.job(args.job_id) if args.command == "status" else store.report(args.job_id)
         print(json.dumps(asdict(data)))
         return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, plugins: dict[str, Plugin] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="school-lab")
     commands = parser.add_subparsers(dest="command", required=True)
     command = commands.add_parser("import", help="Принять работы из JSONL в память")
@@ -126,6 +152,8 @@ def main(argv: list[str] | None = None) -> int:
         read = commands.add_parser(name, help=help_text)
         read.add_argument("job_id")
         read.add_argument("--db", type=Path, required=True)
+    diag = commands.add_parser("diagnostics", help="Сводка сохранённых попыток")
+    diag.add_argument("--db", type=Path, required=True)
     analyze = commands.add_parser("analyze", help="Запустить одну проверку или пакет")
     inputs = analyze.add_mutually_exclusive_group(required=True)
     inputs.add_argument("submission_id", nargs="?")
@@ -139,8 +167,21 @@ def main(argv: list[str] | None = None) -> int:
     analyze.add_argument("--concurrency-limit", type=int, default=3)
     analyze.add_argument("--queue-limit", type=int, default=20)
     analyze.add_argument("--timeout", type=float, default=10)
+    analyze.add_argument("--max-attempts", type=int, help="Лимит новой цепочки, включая первый запуск")
+    analyze.add_argument("--resume", action="store_true", help="Продолжить пакет по журналу SQLite")
+    analyze.add_argument("--log-file", type=Path, help="Журнал событий в формате JSONL")
     args = parser.parse_args(argv)
+    args.plugins = plugins
     if args.command == "analyze":
+        if args.max_attempts is not None and not 1 <= args.max_attempts <= 2**63 - 1:
+            parser.error("Нужен положительный целый лимит попыток в диапазоне SQLite")
+        if args.resume and not (args.batch and args.db):
+            parser.error("Для --resume требуются --batch и --db")
+        if args.log_file:
+            for path in (args.db, args.batch, args.submissions, args.assignments):
+                if path and (args.log_file.resolve() == path.resolve() or
+                             args.log_file.exists() and path.exists() and args.log_file.samefile(path)):
+                    parser.error("Для журнала нужен отдельный файл")
         if args.batch and (args.analyzer is not None or args.key is not None):
             parser.error("В пакете анализатор и ключ задаются в каждой строке")
         if not args.batch and (not args.db or not args.analyzer or not args.key):

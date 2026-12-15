@@ -7,8 +7,10 @@ import fcntl
 import json
 from pathlib import Path
 import sqlite3
+from uuid import uuid4
 
-from .jobs import AnalysisJob, JobError, Status, now
+from .jobs import AnalysisJob, Chain, JobError, Status, check_limit, check_replay, now
+from .retry import category
 from .reports import AnalysisReport, Evidence, Finding
 from .submission import Submission, SubmissionError, parse_submission
 
@@ -42,6 +44,22 @@ CREATE TABLE IF NOT EXISTS analysis_reports (
     job_id TEXT NOT NULL UNIQUE REFERENCES analysis_jobs(job_id),
     payload_json TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS analysis_chains (
+    correlation_id TEXT PRIMARY KEY,
+    root_id TEXT NOT NULL UNIQUE REFERENCES analysis_jobs(job_id),
+    max_attempts INTEGER NOT NULL CHECK(max_attempts > 0),
+    analyzer_version TEXT,
+    stop_reason TEXT,
+    report_id TEXT UNIQUE REFERENCES analysis_reports(report_id)
+);
+CREATE TABLE IF NOT EXISTS chain_attempts (
+    job_id TEXT PRIMARY KEY REFERENCES analysis_jobs(job_id),
+    correlation_id TEXT NOT NULL REFERENCES analysis_chains(correlation_id),
+    position INTEGER NOT NULL CHECK(position > 0),
+    category TEXT,
+    duration_ms REAL,
+    UNIQUE (correlation_id, position)
+);
 """
 
 
@@ -64,8 +82,14 @@ class SQLiteJobs:
         try:
             self.db.row_factory = sqlite3.Row
             self.db.execute("PRAGMA foreign_keys = ON")
-            if initialize:
+            if not readonly:
+                if not initialize:
+                    self.db.execute("SELECT job_id FROM analysis_jobs LIMIT 0")
                 self.db.executescript(_SCHEMA)
+            self.has_chains = bool(self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='analysis_chains'"
+            ).fetchone())
+            self.interrupted: list[str] = []
         except BaseException:
             self.close()
             raise
@@ -106,7 +130,34 @@ class SQLiteJobs:
                               (key,)).fetchone()
         return AnalysisJob(**row) if row else None
 
-    def create(self, item: Submission, analyzer: str, config: str, key: str) -> AnalysisJob:
+    def chain(self, job_id: str) -> Chain:
+        row = self.db.execute("""
+            SELECT c.* FROM analysis_chains c JOIN chain_attempts a USING (correlation_id)
+            WHERE a.job_id=?
+        """, (job_id,)).fetchone() if self.has_chains else None
+        if row is None:
+            job = self.job(job_id)
+            saved = self.report(job_id) if job.status == "succeeded" else None
+            return Chain(job_id, 1, saved.analyzer_version if saved else None,
+                         (job,), report_id=saved.report_id if saved else None)
+        jobs = self.db.execute("""
+            SELECT j.* FROM chain_attempts a JOIN analysis_jobs j USING (job_id)
+            WHERE a.correlation_id=? ORDER BY a.position
+        """, (row["correlation_id"],))
+        return Chain(row["correlation_id"], row["max_attempts"], row["analyzer_version"],
+                     tuple(AnalysisJob(**j) for j in jobs), bool(row["stop_reason"]), row["report_id"])
+
+    def stop_retries(self, job_id: str) -> None:
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            chain = self.chain(job_id)
+            if chain.retryable:
+                self.db.execute("UPDATE analysis_chains SET stop_reason='cancelled' WHERE correlation_id=?",
+                                (chain.correlation_id,))
+
+    def create(self, item: Submission, analyzer: str, config: str, key: str, *,
+               limit: int = 1, version: str | None = None, previous: str | None = None) -> AnalysisJob:
+        check_limit(limit)
         if not key.strip():
             raise JobError("invalid_request", "Нужен непустой ключ")
         payload = item.content_hash, analyzer, config
@@ -125,28 +176,71 @@ class SQLiteJobs:
                     VALUES (:job_id, :submission_id, :submission_hash, :analyzer_id, :config_hash,
                             :idempotency_key, :attempt_no, :status, :created_at)
                 """, asdict(job))
+                if previous is None:
+                    cid, position = str(uuid4()), 1
+                    self.db.execute("""
+                        INSERT INTO analysis_chains (correlation_id,root_id,max_attempts,analyzer_version)
+                        VALUES (?,?,?,?)
+                    """, (cid, job.job_id, limit, version))
+                else:
+                    chain = self.chain(previous)
+                    chain.check_next(previous, payload, version)
+                    cid, position = chain.correlation_id, len(chain.jobs) + 1
+                self.db.execute("INSERT INTO chain_attempts(job_id,correlation_id,position) VALUES (?,?,?)",
+                                (job.job_id, cid, position))
         except sqlite3.IntegrityError as exc:
             raise JobError("invalid_request", "Нужны принятая сдача и свободный ключ") from exc
         return job
 
     def update(self, job_id: str, status: Status, error: str | None = None,
-               report: AnalysisReport | None = None) -> None:
-        current = self.job(job_id)
-        updated = current.transition(status, error)
-        updated.check_report(report)
+               report: AnalysisReport | None = None, *, duration: float | None = None) -> AnalysisReport | None:
         try:
             with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                current = self.job(job_id)
+                if current.status == status == "succeeded" and error is None:
+                    return check_replay(self.report(job_id), report)
+                if report is not None and self.chain(job_id).report_id is not None:
+                    raise JobError("conflict", "Цепочка уже завершена")
+                updated = current.transition(status, error)
+                updated.check_report(report)
                 if report is not None:
                     self.db.execute("INSERT INTO analysis_reports VALUES (?, ?, ?)",
                                     (report.report_id, job_id, json.dumps(asdict(report), allow_nan=False)))
+                    claimed = self.db.execute("""
+                        UPDATE analysis_chains SET report_id=? WHERE report_id IS NULL
+                        AND correlation_id=(SELECT correlation_id FROM chain_attempts WHERE job_id=?)
+                    """, (report.report_id, job_id))
+                    if claimed.rowcount != 1:
+                        raise JobError("conflict", "Не удалось связать результат с цепочкой")
+                self.db.execute("UPDATE chain_attempts SET category=?, duration_ms=? WHERE job_id=?",
+                                (category(error), duration, job_id))
                 changed = self.db.execute("""
                     UPDATE analysis_jobs SET status=?, started_at=?, finished_at=?, error_code=?
                     WHERE job_id=? AND status=?
                 """, (status, updated.started_at, updated.finished_at, error, job_id, current.status))
                 if changed.rowcount != 1:
                     raise JobError("invalid_transition", "Состояние уже изменилось")
+            return report
         except sqlite3.Error as exc:
+            if report is not None:
+                # После ошибки подтверждения исход определяет независимый читатель.
+                saved = self._confirmed(job_id, report)
+                if saved is not None:
+                    return saved
+                if getattr(exc, "sqlite_errorname", "") in ("SQLITE_CONSTRAINT_PRIMARYKEY",
+                                                            "SQLITE_CONSTRAINT_UNIQUE"):
+                    raise JobError("conflict", "Идентификатор отчёта занят") from exc
             raise JobError("storage_error", "Не удалось записать результат") from exc
+
+    def _confirmed(self, job_id: str, expected: AnalysisReport) -> AnalysisReport | None:
+        reader = SQLiteJobs(self.path, readonly=True)
+        try:
+            if reader.job(job_id).status == "succeeded":
+                return check_replay(reader.report(job_id), expected)
+            return None
+        finally:
+            reader.close()
 
     @contextmanager
     def executor_lock(self) -> Iterator[bool]:
@@ -158,8 +252,10 @@ class SQLiteJobs:
                 yield False
                 return
             with self.db:
-                self.db.execute("""
+                self.db.execute("BEGIN IMMEDIATE")
+                self.interrupted = [row[0] for row in self.db.execute("""
                     UPDATE analysis_jobs SET status='failed', error_code='interrupted', finished_at=?
                     WHERE status IN ('queued', 'running')
-                """, (now(),))
+                    RETURNING job_id
+                """, (now(),))]
             yield True

@@ -1,0 +1,4 @@
+{"submission_id":"sub-001","analyzer_id":"length","idempotency_key":"length-1"}
+{"submission_id":"sub-002","analyzer_id":"flaky","idempotency_key":"flaky-2"}
+{"submission_id":"sub-001","analyzer_id":"offline","idempotency_key":"offline-1"}
+{"submission_id":"sub-002","analyzer_id":"template","idempotency_key":"template-2"}
