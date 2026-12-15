@@ -1,6 +1,7 @@
 """Синхронный запуск анализаторов по идентификатору."""
 
 from collections.abc import Callable, Mapping
+from concurrent.futures import CancelledError
 from typing import Protocol
 
 from .intake import Repository
@@ -91,7 +92,7 @@ class AnalysisService:
             report = analyzer.analyze(submission, context)
             validate_report(report, submission, context, analyzer_id, analyzer.analyzer_version)
             return report
-        except AnalysisError:
+        except (AnalysisError, CancelledError):
             raise
         except Exception as exc:
             raise AnalysisError(f"Ошибка анализатора {analyzer_id}") from exc

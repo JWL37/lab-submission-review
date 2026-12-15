@@ -1,0 +1,117 @@
+{
+  "python": "3.13.18 (main, Oct 25 2026, 18:31:23) [Clang 17.0.0 (clang-1700.6.4.2)]",
+  "os": "macOS-15.1-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "workers": 3,
+  "seed": 3217,
+  "delay_seconds": 0.05,
+  "chunksize": 32,
+  "start_method": "spawn",
+  "measurement": "Готовые входы, создание и закрытие пула, сбор итогов",
+  "source": {
+    "count": 20,
+    "input_hash": "506d8dfaa28ef6c609caf9343343f77e18dd49fa91f6df5205a3b69a0e642282",
+    "result_hash": "f55f13ba51e9a238e33402bc7008f7b5e125c89294c55d74a8fc6e61528806e0",
+    "sequential": {
+      "samples": [
+        {
+          "seconds": 1.070327291963622,
+          "throughput": 18.68587314381941,
+          "errors": 0
+        },
+        {
+          "seconds": 1.0580418329918757,
+          "throughput": 18.902844269819692,
+          "errors": 0
+        },
+        {
+          "seconds": 1.0452457499923185,
+          "throughput": 19.134256226487388,
+          "errors": 0
+        }
+      ],
+      "median": {
+        "seconds": 1.0580418329918757,
+        "throughput": 18.902844269819692,
+        "errors": 0
+      }
+    },
+    "threads": {
+      "samples": [
+        {
+          "seconds": 0.37791808403562754,
+          "throughput": 52.92152147478218,
+          "errors": 0
+        },
+        {
+          "seconds": 0.3720021249027923,
+          "throughput": 53.763133759588584,
+          "errors": 0
+        },
+        {
+          "seconds": 0.371049250010401,
+          "throughput": 53.901200445599535,
+          "errors": 0
+        }
+      ],
+      "median": {
+        "seconds": 0.3720021249027923,
+        "throughput": 53.763133759588584,
+        "errors": 0
+      }
+    }
+  },
+  "ast": {
+    "count": 5000,
+    "input_hash": "7248ed75358ca3e7ea7065ba0fef5b662772a04f9d223af5eff62ef3306f1cd4",
+    "result_hash": "8065e3e73459b1f7be0b2a41ec31ff296f72f82d5719ccda361ef353b21d19c8",
+    "sequential": {
+      "samples": [
+        {
+          "seconds": 0.4647758330684155,
+          "throughput": 10757.874321886255,
+          "errors": 0
+        },
+        {
+          "seconds": 0.4356685410020873,
+          "throughput": 11476.614741333928,
+          "errors": 0
+        },
+        {
+          "seconds": 0.45763108402024955,
+          "throughput": 10925.831252710004,
+          "errors": 0
+        }
+      ],
+      "median": {
+        "seconds": 0.45763108402024955,
+        "throughput": 10925.831252710004,
+        "errors": 0
+      }
+    },
+    "processes": {
+      "samples": [
+        {
+          "seconds": 0.6355979160871357,
+          "throughput": 7866.608548342909,
+          "errors": 0
+        },
+        {
+          "seconds": 0.5171589170349762,
+          "throughput": 9668.208040705296,
+          "errors": 0
+        },
+        {
+          "seconds": 0.4778963749995455,
+          "throughput": 10462.519202002222,
+          "errors": 0
+        }
+      ],
+      "median": {
+        "seconds": 0.5171589170349762,
+        "throughput": 9668.208040705296,
+        "errors": 0
+      }
+    }
+  }
+}
