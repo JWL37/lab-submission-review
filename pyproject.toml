@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lab-submission-review"
+version = "0.1.0"
+description = "Приём и анализ учебных работ"
+requires-python = ">=3.13"
+
+[project.scripts]
+school-lab = "school_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
